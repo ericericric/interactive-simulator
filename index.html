@@ -1,0 +1,1161 @@
+<!DOCTYPE html>
+<html lang="zh-Hant" class="scroll-smooth">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>會呼吸的防洪大腦 | 海綿城市智慧防倒灌與滯洪排澇系統</title>
+  <!-- 載入 Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- 載入 Ubuntu, Ubuntu Mono 與 Noto Sans TC 粗體字型，確保中英數皆清晰銳利 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&family=Ubuntu+Mono:wght@700&family=Ubuntu:wght@500;700&display=swap" rel="stylesheet">
+  <!-- 載入 Phosphor Icons 工程圖示庫 -->
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Ubuntu"', '"Noto Sans TC"', 'sans-serif'],
+            mono: ['"Ubuntu Mono"', 'monospace'],
+          },
+          colors: {
+            arduino: {
+              teal: '#00878F',
+              dark: '#005F65',
+              light: '#E6F4F5',
+            },
+            blueprint: {
+              bg: '#F4F7F9',
+              card: '#FFFFFF',
+              border: '#CBD5E1',
+              ink: '#0F172A',
+              muted: '#334155',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    /* 全局字體與清晰度強化 */
+    body {
+      font-family: 'Ubuntu', 'Noto Sans TC', sans-serif;
+      font-weight: 500;
+      color: #0F172A;
+      background-color: #F4F7F9;
+      /* 工程製圖點陣背景 */
+      background-image: radial-gradient(#CBD5E1 1.25px, transparent 1.25px);
+      background-size: 24px 24px;
+    }
+
+    h1, h2, h3, h4, .font-bold-ubuntu {
+      font-family: 'Ubuntu', 'Noto Sans TC', sans-serif;
+      font-weight: 700;
+      letter-spacing: -0.01em;
+    }
+
+    /* 工程藍圖網格畫布 */
+    .cad-grid {
+      background-color: #FFFFFF;
+      background-image: 
+        linear-gradient(to right, #E2E8F0 1px, transparent 1px),
+        linear-gradient(to bottom, #E2E8F0 1px, transparent 1px);
+      background-size: 20px 20px;
+    }
+
+    /* 水管水流虛線動畫 */
+    @keyframes pipeFlow {
+      to {
+        stroke-dashoffset: -24;
+      }
+    }
+    .animate-pipe-flow {
+      stroke-dasharray: 8 4;
+      animation: pipeFlow 0.5s linear infinite;
+    }
+    .animate-pipe-flow-fast {
+      stroke-dasharray: 8 4;
+      animation: pipeFlow 0.2s linear infinite;
+    }
+
+    /* 自訂粗體工程滑桿樣式 */
+    input[type="range"] {
+      -webkit-appearance: none;
+      appearance: none;
+      height: 12px;
+      background: #CBD5E1;
+      border-radius: 999px;
+      border: 2px solid #0F172A;
+      outline: none;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 26px;
+      height: 26px;
+      border-radius: 50%;
+      background: #00878F;
+      border: 3px solid #0F172A;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+    input[type="range"]::-webkit-slider-thumb:hover {
+      transform: scale(1.12);
+    }
+
+    /* 閘門旋轉過渡 */
+    #servo-gate {
+      transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+      transform-origin: 350px 185px;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-arduino-teal selection:text-white">
+
+  <!-- 頂部固定導覽列 (Arduino Project Hub 風格) -->
+  <header class="sticky top-0 z-50 bg-white border-b-2 border-slate-900">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-18 py-3 flex flex-wrap items-center justify-between gap-4">
+      <!-- 專案識別標誌 -->
+      <a href="#overview" class="flex items-center gap-3 group">
+        <div class="w-11 h-11 rounded-lg bg-arduino-teal border-2 border-slate-900 flex items-center justify-center text-white font-mono font-bold text-xl shadow-[3px_3px_0px_#0F172A] group-hover:translate-x-0.5 group-hover:translate-y-0.5 transition-transform">
+          ESP
+        </div>
+        <div>
+          <span class="block text-xs font-mono font-bold uppercase tracking-wider text-arduino-teal">SMART WATER HUB // V2.4</span>
+          <span class="block text-lg sm:text-xl font-bold text-slate-900 leading-tight">會呼吸的防洪大腦</span>
+        </div>
+      </a>
+
+      <!-- 導覽連結 (大字體粗體) -->
+      <nav class="hidden lg:flex items-center gap-6 text-base font-bold text-slate-700">
+        <a href="#overview" class="hover:text-arduino-teal transition-colors">01. 專案總覽</a>
+        <a href="#simulator" class="text-arduino-teal border-b-2 border-arduino-teal pb-0.5">02. 真水互動模擬器</a>
+        <a href="#architecture" class="hover:text-arduino-teal transition-colors">03. 雙槽與電路藍圖</a>
+        <a href="#bom" class="hover:text-arduino-teal transition-colors">04. 硬體 BOM 清單</a>
+        <a href="#firmware" class="hover:text-arduino-teal transition-colors">05. ESP32 韌體邏輯</a>
+        <a href="#roadmap" class="hover:text-arduino-teal transition-colors">06. 開發時程</a>
+      </nav>
+
+      <!-- 快速操作按鈕 -->
+      <a href="#simulator" class="px-4 py-2 rounded-lg bg-slate-900 text-white font-bold text-sm sm:text-base hover:bg-arduino-teal border-2 border-slate-900 transition-colors flex items-center gap-2">
+        <i class="ph-bold ph-sliders-horizontal text-lg"></i>
+        <span>啟動模擬測試</span>
+      </a>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-12 space-y-16">
+
+    <!-- 01. 首屏視覺區 (HERO SECTION) -->
+    <section id="overview" class="bg-white border-2 border-slate-900 rounded-2xl p-6 sm:p-10 shadow-[6px_6px_0px_#0F172A]">
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+        <!-- 左側：專案標題與規格標籤 -->
+        <div class="lg:col-span-7 space-y-6">
+          <div class="flex flex-wrap items-center gap-2">
+            <span class="px-3 py-1 rounded-md bg-arduino-light border-2 border-arduino-teal text-arduino-dark font-mono font-bold text-sm">#ESP32-S</span>
+            <span class="px-3 py-1 rounded-md bg-sky-100 border-2 border-sky-700 text-sky-900 font-mono font-bold text-sm">#SPONGE-CITY</span>
+            <span class="px-3 py-1 rounded-md bg-emerald-100 border-2 border-emerald-700 text-emerald-900 font-mono font-bold text-sm">#REAL-TIME-CONTROL</span>
+            <span class="px-3 py-1 rounded-md bg-amber-100 border-2 border-amber-700 text-amber-900 font-mono font-bold text-sm">#HYDRAULIC-MODEL</span>
+          </div>
+
+          <h1 class="text-3xl sm:text-4xl lg:text-5xl font-bold text-slate-900 leading-tight">
+            會呼吸的防洪大腦<br/>
+            <span class="text-arduino-teal">海綿城市「智慧防倒灌與滯洪排澇」微縮系統</span>
+          </h1>
+
+          <p class="text-lg sm:text-xl font-bold text-slate-700 leading-relaxed">
+            結合 ESP32 即時感測回饋與雙槽真水物理模擬，精準協調地下海綿滯洪池、防倒灌伺服水閘門與越堤加壓抽水站，實現「外水擋得住、內水排得出」的韌性都市治水架構。
+          </p>
+
+          <!-- 核心技術指標卡片列 -->
+          <div class="grid grid-cols-3 gap-3 sm:gap-4 pt-2">
+            <div class="p-3 sm:p-4 rounded-xl bg-slate-50 border-2 border-slate-900">
+              <div class="font-mono font-bold text-2xl sm:text-3xl text-arduino-teal">0.5s</div>
+              <div class="text-sm sm:text-base font-bold text-slate-800 mt-1">防倒灌閉閘反應</div>
+            </div>
+            <div class="p-3 sm:p-4 rounded-xl bg-slate-50 border-2 border-slate-900">
+              <div class="font-mono font-bold text-2xl sm:text-3xl text-sky-600">4 Modes</div>
+              <div class="text-sm sm:text-base font-bold text-slate-800 mt-1">全自動水文狀態機</div>
+            </div>
+            <div class="p-3 sm:p-4 rounded-xl bg-slate-50 border-2 border-slate-900">
+              <div class="font-mono font-bold text-2xl sm:text-3xl text-emerald-600">IP68</div>
+              <div class="text-sm sm:text-base font-bold text-slate-800 mt-1">乾濕分離真水驗證</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右側：工程結構對照簡圖 (SVG 技術圖解，取代 AI 圖片) -->
+        <div class="lg:col-span-5 bg-slate-50 border-2 border-slate-900 rounded-xl p-5">
+          <div class="flex items-center justify-between border-b-2 border-slate-300 pb-3 mb-4">
+            <span class="font-mono font-bold text-sm text-slate-700">FIG 1.0 // 傳統排水 vs 智慧海綿雙向防禦</span>
+            <span class="px-2 py-0.5 bg-slate-900 text-white font-mono text-xs font-bold rounded">CAD VIEW</span>
+          </div>
+          
+          <!-- SVG 對照技術圖 -->
+          <svg viewBox="0 0 400 280" class="w-full h-auto rounded-lg border border-slate-300 bg-white">
+            <!-- 上半部：傳統被動排水痛點 -->
+            <rect x="10" y="10" width="380" height="120" rx="8" fill="#FEF2F2" stroke="#DC2626" stroke-width="2"/>
+            <text x="22" y="32" font-family="Ubuntu, Noto Sans TC" font-weight="700" font-size="13" fill="#991B1B">傳統都市排水：外水頂托導致倒灌與市區內澇</text>
+            
+            <!-- 傳統市區與河川 -->
+            <rect x="25" y="75" width="140" height="45" fill="#93C5FD" opacity="0.8"/>
+            <text x="45" y="102" font-family="Ubuntu, Noto Sans TC" font-weight="700" font-size="12" fill="#1E3A8A">市區積水無法排出</text>
+            <rect x="175" y="45" width="20" height="75" fill="#64748B"/>
+            <rect x="205" y="50" width="170" height="70" fill="#3B82F6" opacity="0.85"/>
+            <text x="235" y="90" font-family="Ubuntu, Noto Sans TC" font-weight="700" font-size="12" fill="#FFFFFF">外部河川水位暴漲</text>
+            <!-- 倒灌紅色箭頭 -->
+            <path d="M 225 105 L 155 105" stroke="#DC2626" stroke-width="4" marker-end="url(#arrow-red)"/>
+            <text x="162" y="65" font-family="Ubuntu Mono" font-weight="700" font-size="11" fill="#DC2626">BACKFLOW!</text>
+
+            <!-- 下半部：本系統智慧雙向防禦 -->
+            <rect x="10" y="145" width="380" height="125" rx="8" fill="#F0FDF4" stroke="#16A34A" stroke-width="2"/>
+            <text x="22" y="167" font-family="Ubuntu, Noto Sans TC" font-weight="700" font-size="13" fill="#166534">本智慧系統：關閘防倒灌 ＋ 海綿滯洪 ＋ 越堤強排</text>
+            
+            <!-- 智慧市區海綿層 -->
+            <rect x="25" y="215" width="140" height="45" fill="#BAE6FD" stroke="#0284C7" stroke-width="1.5"/>
+            <text x="36" y="242" font-family="Ubuntu, Noto Sans TC" font-weight="700" font-size="12" fill="#0369A1">地下海綿滯洪池蓄水</text>
+            <!-- 緊閉堤防閘門 -->
+            <rect x="175" y="180" width="20" height="80" fill="#0F172A"/>
+            <text x="163" y="176" font-family="Ubuntu Mono" font-weight="700" font-size="11" fill="#0F172A">GATE 0°</text>
+            <!-- 外部河川 -->
+            <rect x="205" y="185" width="170" height="75" fill="#0284C7" opacity="0.85"/>
+            <text x="240" y="228" font-family="Ubuntu, Noto Sans TC" font-weight="700" font-size="12" fill="#FFFFFF">外水受阻於堤防外</text>
+            <!-- 越堤抽排管線 -->
+            <path d="M 95 235 L 95 172 L 265 172 L 265 200" fill="none" stroke="#00878F" stroke-width="4" class="animate-pipe-flow"/>
+            <polygon points="265,208 259,196 271,196" fill="#00878F"/>
+
+            <defs>
+              <marker id="arrow-red" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+                <path d="M 0 1 L 10 5 L 0 9 z" fill="#DC2626"/>
+              </marker>
+            </defs>
+          </svg>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02. 可互動雙槽真水物理模擬器 (INTERACTIVE SIMULATOR) -->
+    <section id="simulator" class="space-y-6">
+      <div class="flex flex-col md:flex-row md:items-end justify-between gap-4">
+        <div>
+          <span class="font-mono font-bold text-sm uppercase tracking-wider text-arduino-teal">INTERACTIVE HARDWARE BENCH // 互動測試台</span>
+          <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">雙槽真水物理與 ESP32 即時控制模擬器</h2>
+        </div>
+        <p class="text-base font-bold text-slate-700">
+          操作下方控制旋鈕與開關，即時觀察閘門角度、沉水馬達抽排與虛擬 OLED 螢幕變化。
+        </p>
+      </div>
+
+      <!-- 主模擬器容器 -->
+      <div class="bg-white border-2 border-slate-900 rounded-2xl p-5 sm:p-8 shadow-[6px_6px_0px_#0F172A]">
+        
+        <!-- 頂部四大模式快速情境按鈕 (Tabs) -->
+        <div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-6">
+          <button onclick="applyPreset('NORMAL')" id="btn-preset-NORMAL" class="preset-btn p-3.5 rounded-xl border-2 border-slate-900 bg-emerald-50 hover:bg-emerald-100 text-left transition-all">
+            <div class="flex items-center justify-between">
+              <span class="font-mono font-bold text-sm text-emerald-800">MODE 01</span>
+              <span class="w-3.5 h-3.5 rounded-full bg-emerald-500 border border-slate-900"></span>
+            </div>
+            <div class="font-bold text-base sm:text-lg text-slate-900 mt-1">NORMAL 平時自排</div>
+            <div class="text-xs sm:text-sm font-bold text-slate-600">閘門 90° 開啟・馬達待機</div>
+          </button>
+
+          <button onclick="applyPreset('PRE-DRAIN')" id="btn-preset-PRE-DRAIN" class="preset-btn p-3.5 rounded-xl border-2 border-slate-900 bg-sky-50 hover:bg-sky-100 text-left transition-all">
+            <div class="flex items-center justify-between">
+              <span class="font-mono font-bold text-sm text-sky-800">MODE 02</span>
+              <span class="w-3.5 h-3.5 rounded-full bg-sky-500 border border-slate-900"></span>
+            </div>
+            <div class="font-bold text-base sm:text-lg text-slate-900 mt-1">PRE-DRAIN 暴雨預排</div>
+            <div class="text-xs sm:text-sm font-bold text-slate-600">雨量 ≥ 60%・提前騰出庫容</div>
+          </button>
+
+          <button onclick="applyPreset('HIGH ALERT')" id="btn-preset-HIGH ALERT" class="preset-btn p-3.5 rounded-xl border-2 border-slate-900 bg-amber-50 hover:bg-amber-100 text-left transition-all">
+            <div class="flex items-center justify-between">
+              <span class="font-mono font-bold text-sm text-amber-800">MODE 03</span>
+              <span class="w-3.5 h-3.5 rounded-full bg-red-600 border border-slate-900"></span>
+            </div>
+            <div class="font-bold text-base sm:text-lg text-slate-900 mt-1">HIGH ALERT 飽和強排</div>
+            <div class="text-xs sm:text-sm font-bold text-slate-600">內水位 ≥ 75%・馬達 100% 全速</div>
+          </button>
+
+          <button onclick="applyPreset('BACKFLOW!')" id="btn-preset-BACKFLOW!" class="preset-btn p-3.5 rounded-xl border-2 border-slate-900 bg-red-50 hover:bg-red-100 text-left transition-all">
+            <div class="flex items-center justify-between">
+              <span class="font-mono font-bold text-sm text-red-800">MODE 04 // PRIORITY 1</span>
+              <span class="w-3.5 h-3.5 rounded-full bg-red-600 animate-ping border border-slate-900"></span>
+            </div>
+            <div class="font-bold text-base sm:text-lg text-slate-900 mt-1">BACKFLOW! 防倒灌互鎖</div>
+            <div class="text-xs sm:text-sm font-bold text-slate-600">0.5s 緊閉閘門 ＋ 越堤抽排</div>
+          </button>
+        </div>
+
+        <!-- 模擬器核心雙欄畫面：左側 SVG 雙槽剖面圖 / 右側控制旋鈕與虛擬 OLED -->
+        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-stretch">
+          
+          <!-- 左側 7 欄：原生 SVG 雙槽真水物理剖面動態圖 -->
+          <div class="lg:col-span-7 flex flex-col justify-between border-2 border-slate-900 rounded-xl p-4 cad-grid">
+            <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b-2 border-slate-200">
+              <span class="font-mono font-bold text-sm text-slate-900">LIVE CROSS-SECTION // 雙槽水文剖面即時動態</span>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-slate-700">RGB 警示燈：</span>
+                <span id="sim-rgb-led" class="px-3 py-0.5 rounded-full font-mono font-bold text-xs text-white bg-emerald-600 border border-slate-900">GREEN (SAFE)</span>
+              </div>
+            </div>
+
+            <!-- SVG 雙槽水文物理畫布 -->
+            <div class="my-3 w-full">
+              <svg id="hydraulic-svg" viewBox="0 0 700 360" class="w-full h-auto rounded-lg border-2 border-slate-900 bg-white">
+                <!-- 天空與降雨區 -->
+                <rect x="0" y="0" width="700" height="85" fill="#F8FAFC"/>
+                <!-- 動態雨滴群組 -->
+                <g id="rain-drops" opacity="0.2">
+                  <line x1="80" y1="15" x2="72" y2="35" stroke="#0284C7" stroke-width="2.5" stroke-linecap="round"/>
+                  <line x1="130" y1="25" x2="122" y2="45" stroke="#0284C7" stroke-width="2.5" stroke-linecap="round"/>
+                  <line x1="180" y1="12" x2="172" y2="32" stroke="#0284C7" stroke-width="2.5" stroke-linecap="round"/>
+                  <line x1="230" y1="28" x2="222" y2="48" stroke="#0284C7" stroke-width="2.5" stroke-linecap="round"/>
+                  <line x1="280" y1="18" x2="272" y2="38" stroke="#0284C7" stroke-width="2.5" stroke-linecap="round"/>
+                  <line x1="105" y1="50" x2="97" y2="70" stroke="#0284C7" stroke-width="2.5" stroke-linecap="round"/>
+                  <line x1="160" y1="52" x2="152" y2="72" stroke="#0284C7" stroke-width="2.5" stroke-linecap="round"/>
+                  <line x1="215" y1="48" x2="207" y2="68" stroke="#0284C7" stroke-width="2.5" stroke-linecap="round"/>
+                  <line x1="265" y1="55" x2="257" y2="75" stroke="#0284C7" stroke-width="2.5" stroke-linecap="round"/>
+                </g>
+
+                <!-- 標籤：左側市區滯洪池 / 右側外部河川 -->
+                <rect x="25" y="12" width="195" height="28" rx="6" fill="#0F172A"/>
+                <text x="37" y="31" font-family="Ubuntu, Noto Sans TC" font-weight="700" font-size="13" fill="#FFFFFF">A區：市區地下海綿滯洪池</text>
+
+                <rect x="480" y="12" width="195" height="28" rx="6" fill="#0F172A"/>
+                <text x="496" y="31" font-family="Ubuntu, Noto Sans TC" font-weight="700" font-size="13" fill="#FFFFFF">C區：外部河川 (外水區)</text>
+
+                <!-- 左側水槽內部水體 (動態高度 y 與 height) -->
+                <rect id="inner-water-rect" x="30" y="240" width="310" height="90" fill="#38BDF8" opacity="0.75"/>
+                <!-- 海綿蓄水層網格紋理 (底部 45px) -->
+                <rect x="30" y="285" width="310" height="45" fill="#0284C7" opacity="0.35" stroke="#0369A1" stroke-width="1.5" stroke-dasharray="6 4"/>
+                <text x="42" y="313" font-family="Ubuntu, Noto Sans TC" font-weight="700" font-size="13" fill="#0F172A">地下海綿蓄水層 (Sponge Layer)</text>
+
+                <!-- 右側外部河川水體 (動態高度) -->
+                <rect id="outer-water-rect" x="360" y="260" width="310" height="70" fill="#0284C7" opacity="0.8"/>
+
+                <!-- 水位警戒線標示 (75% 飽和線) -->
+                <line x1="30" y1="165" x2="340" y2="165" stroke="#DC2626" stroke-width="2" stroke-dasharray="6 4"/>
+                <text x="38" y="159" font-family="Ubuntu Mono, Noto Sans TC" font-weight="700" font-size="12" fill="#DC2626">ALERT LINE (75% 飽和警戒線)</text>
+
+                <!-- 外水倒灌警戒線 (紅外線感測高度) -->
+                <line x1="360" y1="215" x2="670" y2="215" stroke="#DC2626" stroke-width="2" stroke-dasharray="6 4"/>
+                <text x="495" y="209" font-family="Ubuntu Mono, Noto Sans TC" font-weight="700" font-size="12" fill="#DC2626">IR SENSOR (外水倒灌警戒)</text>
+
+                <!-- 雙透明水槽外框與中央堤防結構 -->
+                <!-- 左槽壁與底板 -->
+                <path d="M 26 85 L 26 334 L 674 334 L 674 85" fill="none" stroke="#0F172A" stroke-width="6" stroke-linejoin="round"/>
+                <!-- 中央堤防上方固定柱 (留出下方排水閘口 y=185~275) -->
+                <rect x="340" y="85" width="20" height="100" fill="#334155" stroke="#0F172A" stroke-width="3"/>
+                <!-- 中央堤防底部基座 -->
+                <rect x="340" y="275" width="20" height="59" fill="#334155" stroke="#0F172A" stroke-width="3"/>
+
+                <!-- MG996R 伺服馬達本體 -->
+                <rect x="332" y="160" width="36" height="26" rx="4" fill="#00878F" stroke="#0F172A" stroke-width="2.5"/>
+                <text x="336" y="177" font-family="Ubuntu Mono" font-weight="700" font-size="10" fill="#FFFFFF">MG996R</text>
+
+                <!-- 智慧防倒灌伺服水閘門 (可旋轉 0度~90度) -->
+                <g id="servo-gate">
+                  <rect x="345" y="185" width="10" height="88" rx="3" fill="#F59E0B" stroke="#0F172A" stroke-width="2.5"/>
+                </g>
+
+                <!-- 土壤溼度／水位感測器探針 (左側垂直懸掛) -->
+                <rect x="52" y="95" width="16" height="22" rx="2" fill="#0F172A"/>
+                <rect x="55" y="117" width="4" height="165" fill="#94A3B8" stroke="#0F172A" stroke-width="1"/>
+                <rect x="61" y="117" width="4" height="165" fill="#94A3B8" stroke="#0F172A" stroke-width="1"/>
+                <text x="74" y="112" font-family="Ubuntu Mono, Noto Sans TC" font-weight="700" font-size="11" fill="#0F172A">水位/溼度探針</text>
+
+                <!-- 紅外線避障感測器 (堤防右側偵測外水) -->
+                <rect x="360" y="203" width="18" height="22" rx="3" fill="#DC2626" stroke="#0F172A" stroke-width="2"/>
+                <text x="383" y="218" font-family="Ubuntu Mono" font-weight="700" font-size="11" fill="#0F172A">IR 雷達</text>
+
+                <!-- IP68 沉水馬達 (左側底部) -->
+                <rect x="245" y="292" width="46" height="34" rx="6" fill="#0F172A" stroke="#00878F" stroke-width="2.5"/>
+                <text x="252" y="313" font-family="Ubuntu Mono" font-weight="700" font-size="11" fill="#FFFFFF">PUMP</text>
+
+                <!-- 跨堤加壓抽水透明軟管 (從沉水馬達越過堤防頂部排入右側河川) -->
+                <path d="M 268 292 L 268 68 L 435 68 L 435 235" fill="none" stroke="#CBD5E1" stroke-width="12" stroke-linecap="round" stroke-linejoin="round"/>
+                <path d="M 268 292 L 268 68 L 435 68 L 435 235" fill="none" stroke="#0F172A" stroke-width="2" stroke-dasharray="2 0"/>
+                <!-- 管內動態水流線 (馬達啟動時顯示) -->
+                <path id="pump-water-stream" d="M 268 292 L 268 68 L 435 68 L 435 235" fill="none" stroke="#0284C7" stroke-width="6" stroke-linecap="round" stroke-linejoin="round" opacity="0"/>
+
+                <!-- 重力自排藍色水流箭頭 (閘門開啟且外水低時顯示) -->
+                <g id="gravity-flow-arrows" opacity="1">
+                  <path d="M 290 250 L 395 250" stroke="#0284C7" stroke-width="4" class="animate-pipe-flow"/>
+                  <polygon points="405,250 392,243 392,257" fill="#0284C7"/>
+                  <text x="295" y="240" font-family="Ubuntu, Noto Sans TC" font-weight="700" font-size="11" fill="#0369A1">重力自然排入河川</text>
+                </g>
+
+                <!-- 防倒灌阻斷紅叉標示 (BACKFLOW 模式顯示) -->
+                <g id="backflow-block-badge" opacity="0">
+                  <rect x="275" y="195" width="150" height="32" rx="6" fill="#DC2626" stroke="#0F172A" stroke-width="2"/>
+                  <text x="286" y="216" font-family="Ubuntu Mono, Noto Sans TC" font-weight="700" font-size="13" fill="#FFFFFF">⛔ 閘門緊閉防倒灌</text>
+                </g>
+              </svg>
+            </div>
+
+            <!-- 底部工程圖例說明 -->
+            <div class="flex flex-wrap items-center justify-between gap-3 text-xs sm:text-sm font-bold text-slate-700 pt-2">
+              <div class="flex items-center gap-2">
+                <span class="w-4 h-4 rounded bg-amber-500 border border-slate-900 inline-block"></span>
+                <span>伺服防倒灌水閘門 (0° 閉 / 90° 開)</span>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="w-4 h-4 rounded bg-sky-600 border border-slate-900 inline-block"></span>
+                <span>跨堤透明抽水軟管 (越堤加壓排澇)</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- 右側 5 欄：中控室硬體操作旋鈕 ＋ 虛擬 OLED 螢幕 -->
+          <div class="lg:col-span-5 flex flex-col justify-between gap-5">
+            
+            <!-- 虛擬 OLED 0.96吋 128x64 工程儀表板 -->
+            <div class="bg-slate-950 border-4 border-slate-800 rounded-2xl p-5 text-cyan-300 font-mono shadow-inner">
+              <div class="flex items-center justify-between border-b border-slate-800 pb-2 mb-3 text-xs font-bold text-slate-400">
+                <span>SSD1306 OLED // 128x64 I2C</span>
+                <span id="oled-buzzer" class="text-emerald-400">BUZZER: OFF</span>
+              </div>
+
+              <!-- 模式狀態列 -->
+              <div class="flex items-center justify-between bg-slate-900 px-3 py-2 rounded-lg border border-cyan-900 mb-3">
+                <span class="text-xs font-bold text-slate-400">STATUS:</span>
+                <span id="oled-mode" class="text-lg sm:text-xl font-bold text-emerald-400 tracking-wide">NORMAL</span>
+              </div>
+
+              <!-- 數據網格 -->
+              <div class="grid grid-cols-2 gap-3 text-sm sm:text-base font-bold mb-3">
+                <div class="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                  <div class="text-xs text-slate-400">RAIN INTENSITY</div>
+                  <div id="oled-rain" class="text-xl text-white mt-0.5">20 %</div>
+                </div>
+                <div class="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                  <div class="text-xs text-slate-400">SERVO GATE</div>
+                  <div id="oled-gate" class="text-xl text-amber-400 mt-0.5">90° (OPEN)</div>
+                </div>
+                <div class="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                  <div class="text-xs text-slate-400">PUMP PWM</div>
+                  <div id="oled-pump" class="text-xl text-sky-400 mt-0.5">0 % (IDLE)</div>
+                </div>
+                <div class="bg-slate-900/80 p-2.5 rounded-lg border border-slate-800">
+                  <div class="text-xs text-slate-400">DRAINED VOL</div>
+                  <div id="oled-vol" class="text-xl text-emerald-400 mt-0.5">0 mL</div>
+                </div>
+              </div>
+
+              <!-- 地下海綿水位進度條 -->
+              <div class="space-y-1.5">
+                <div class="flex justify-between text-xs font-bold">
+                  <span class="text-slate-300">SPONGE TANK LEVEL (內水位飽和度)</span>
+                  <span id="oled-level-text" class="text-white">30 %</span>
+                </div>
+                <div class="w-full h-4 bg-slate-900 rounded border border-cyan-800 overflow-hidden p-0.5">
+                  <div id="oled-level-bar" class="h-full bg-cyan-400 transition-all duration-200" style="width: 30%;"></div>
+                </div>
+              </div>
+            </div>
+
+            <!-- 硬體物理旋鈕與開關模擬控制台 -->
+            <div class="bg-slate-50 border-2 border-slate-900 rounded-2xl p-5 space-y-5">
+              <div class="font-mono font-bold text-sm text-slate-900 border-b-2 border-slate-200 pb-2">
+                HARDWARE INPUT CONTROLS // 實體感測變因模擬
+              </div>
+
+              <!-- 1. 可變電阻造雨旋鈕 -->
+              <div class="space-y-2">
+                <div class="flex justify-between items-center">
+                  <label for="slider-rain" class="font-bold text-base text-slate-900 flex items-center gap-2">
+                    <i class="ph-bold ph-cloud-rain text-sky-600 text-xl"></i>
+                    <span>造雨強度旋鈕 (可變電阻)</span>
+                  </label>
+                  <span id="label-rain" class="font-mono font-bold text-base px-2.5 py-0.5 bg-white border-2 border-slate-900 rounded">20%</span>
+                </div>
+                <input type="range" id="slider-rain" min="0" max="100" value="20" class="w-full" />
+              </div>
+
+              <!-- 2. 市區海綿滯洪池水位 (手動注水/自然累積) -->
+              <div class="space-y-2">
+                <div class="flex justify-between items-center">
+                  <label for="slider-level" class="font-bold text-base text-slate-900 flex items-center gap-2">
+                    <i class="ph-bold ph-waves text-arduino-teal text-xl"></i>
+                    <span>市區滯洪池水位 (土壤溼度計)</span>
+                  </label>
+                  <span id="label-level" class="font-mono font-bold text-base px-2.5 py-0.5 bg-white border-2 border-slate-900 rounded">30%</span>
+                </div>
+                <input type="range" id="slider-level" min="10" max="100" value="30" class="w-full" />
+              </div>
+
+              <!-- 3. 外部河川暴漲開關 (IR 紅外線感測觸發) -->
+              <div class="pt-1 flex items-center justify-between gap-4 p-3.5 bg-white border-2 border-slate-900 rounded-xl">
+                <div>
+                  <div class="font-bold text-base text-slate-900 flex items-center gap-2">
+                    <i class="ph-bold ph-warning-octagon text-red-600 text-xl"></i>
+                    <span>模擬外部河川暴漲 (IR 觸發)</span>
+                  </div>
+                  <div class="text-xs sm:text-sm font-bold text-slate-600">觸發最高優先級防倒灌緊閉互鎖</div>
+                </div>
+                <button id="toggle-surge" onclick="toggleRiverSurge()" class="px-4 py-2.5 rounded-lg font-mono font-bold text-sm border-2 border-slate-900 bg-slate-200 text-slate-900 hover:bg-red-600 hover:text-white transition-colors shrink-0">
+                  NORMAL (OFF)
+                </button>
+              </div>
+            </div>
+
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03. 雙槽實體模型設計與電路架構藍圖 (ARCHITECTURE & WIRING) -->
+    <section id="architecture" class="space-y-6">
+      <div>
+        <span class="font-mono font-bold text-sm uppercase tracking-wider text-arduino-teal">SYSTEM ARCHITECTURE // 空間配置與訊號流</span>
+        <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">乾濕分離工藝與 ESP32 系統方塊圖</h2>
+      </div>
+
+      <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+        <!-- 左側：ESP32 系統訊號方塊圖 (SVG 工程方塊圖) -->
+        <div class="lg:col-span-7 bg-white border-2 border-slate-900 rounded-2xl p-6 shadow-[4px_4px_0px_#0F172A]">
+          <div class="flex items-center justify-between border-b-2 border-slate-200 pb-3 mb-4">
+            <span class="font-mono font-bold text-sm text-slate-900">BLOCK DIAGRAM // 感測輸入 → 中央運算 → 動力輸出</span>
+            <span class="font-mono font-bold text-xs px-2 py-0.5 bg-arduino-light text-arduino-dark border border-arduino-teal rounded">3.3V / 5V DUAL RAIL</span>
+          </div>
+
+          <svg viewBox="0 0 620 310" class="w-full h-auto">
+            <!-- 輸入端群組 (左側) -->
+            <text x="15" y="22" font-family="Ubuntu Mono" font-weight="700" font-size="13" fill="#00878F">[ INPUT SENSORS ]</text>
+            
+            <rect x="15" y="35" width="175" height="68" rx="8" fill="#F8FAFC" stroke="#0F172A" stroke-width="2"/>
+            <text x="27" y="60" font-family="Ubuntu, Noto Sans TC" font-weight="700" font-size="14" fill="#0F172A">土壤溼度 / 水位計</text>
+            <text x="27" y="84" font-family="Ubuntu Mono" font-weight="700" font-size="12" fill="#0284C7">PIN: GPIO 34 (ADC1)</text>
+
+            <rect x="15" y="120" width="175" height="68" rx="8" fill="#F8FAFC" stroke="#0F172A" stroke-width="2"/>
+            <text x="27" y="145" font-family="Ubuntu, Noto Sans TC" font-weight="700" font-size="14" fill="#0F172A">紅外線外水感測器</text>
+            <text x="27" y="169" font-family="Ubuntu Mono" font-weight="700" font-size="12" fill="#DC2626">PIN: GPIO 27 (INT)</text>
+
+            <rect x="15" y="205" width="175" height="68" rx="8" fill="#F8FAFC" stroke="#0F172A" stroke-width="2"/>
+            <text x="27" y="230" font-family="Ubuntu, Noto Sans TC" font-weight="700" font-size="14" fill="#0F172A">造雨模擬可變電阻</text>
+            <text x="27" y="254" font-family="Ubuntu Mono" font-weight="700" font-size="12" fill="#0284C7">PIN: GPIO 35 (ADC1)</text>
+
+            <!-- 連線：輸入 -> ESP32 -->
+            <path d="M 190 69 L 235 69 L 235 125 L 250 125" fill="none" stroke="#0F172A" stroke-width="2.5"/>
+            <path d="M 190 154 L 250 154" fill="none" stroke="#DC2626" stroke-width="2.5"/>
+            <path d="M 190 239 L 235 239 L 235 185 L 250 185" fill="none" stroke="#0F172A" stroke-width="2.5"/>
+
+            <!-- 中央處理核心 (ESP32-S) -->
+            <rect x="250" y="75" width="130" height="160" rx="12" fill="#00878F" stroke="#0F172A" stroke-width="3"/>
+            <text x="274" y="125" font-family="Ubuntu" font-weight="700" font-size="18" fill="#FFFFFF">ESP32-S</text>
+            <text x="268" y="148" font-family="Ubuntu Mono" font-weight="700" font-size="12" fill="#E6F4F5">DUAL-CORE MCU</text>
+            <line x1="265" y1="162" x2="365" y2="162" stroke="#E6F4F5" stroke-width="1.5"/>
+            <text x="267" y="184" font-family="Ubuntu, Noto Sans TC" font-weight="700" font-size="12" fill="#FFFFFF">• 0.5s 防倒灌互鎖</text>
+            <text x="267" y="205" font-family="Ubuntu, Noto Sans TC" font-weight="700" font-size="12" fill="#FFFFFF">• PWM 變頻抽水調速</text>
+
+            <!-- 連線：ESP32 -> 輸出 -->
+            <path d="M 380 125 L 405 125 L 405 69 L 430 69" fill="none" stroke="#0F172A" stroke-width="2.5"/>
+            <path d="M 380 154 L 430 154" fill="none" stroke="#0F172A" stroke-width="2.5"/>
+            <path d="M 380 185 L 405 185 L 405 239 L 430 239" fill="none" stroke="#0F172A" stroke-width="2.5"/>
+
+            <!-- 輸出端群組 (右側) -->
+            <text x="430" y="22" font-family="Ubuntu Mono" font-weight="700" font-size="13" fill="#00878F">[ OUTPUT ACTUATORS ]</text>
+
+            <rect x="430" y="35" width="175" height="68" rx="8" fill="#FFFBEB" stroke="#0F172A" stroke-width="2"/>
+            <text x="442" y="60" font-family="Ubuntu, Noto Sans TC" font-weight="700" font-size="14" fill="#0F172A">MG996R 伺服水閘門</text>
+            <text x="442" y="84" font-family="Ubuntu Mono" font-weight="700" font-size="12" fill="#B45309">PIN: GPIO 18 (50Hz)</text>
+
+            <rect x="430" y="120" width="175" height="68" rx="8" fill="#F0F9FF" stroke="#0F172A" stroke-width="2"/>
+            <text x="442" y="145" font-family="Ubuntu, Noto Sans TC" font-weight="700" font-size="14" fill="#0F172A">L298N ＋ 沉水馬達</text>
+            <text x="442" y="169" font-family="Ubuntu Mono" font-weight="700" font-size="12" fill="#0369A1">PIN: GPIO 25 / 26</text>
+
+            <rect x="430" y="205" width="175" height="68" rx="8" fill="#F8FAFC" stroke="#0F172A" stroke-width="2"/>
+            <text x="442" y="230" font-family="Ubuntu, Noto Sans TC" font-weight="700" font-size="14" fill="#0F172A">OLED ＋ RGB ＋ 蜂鳴器</text>
+            <text x="442" y="254" font-family="Ubuntu Mono" font-weight="700" font-size="12" fill="#15803D">I2C (21,22) &amp; GPIO</text>
+          </svg>
+        </div>
+
+        <!-- 右側：乾濕分離安全工藝三大準則 -->
+        <div class="lg:col-span-5 bg-white border-2 border-slate-900 rounded-2xl p-6 shadow-[4px_4px_0px_#0F172A] flex flex-col justify-between space-y-4">
+          <div class="border-b-2 border-slate-200 pb-3">
+            <span class="font-mono font-bold text-sm text-arduino-teal">SAFETY ENGINEERING // 實體安全規範</span>
+            <h3 class="text-xl sm:text-2xl font-bold text-slate-900 mt-1">真水展示「乾濕分離」防護設計</h3>
+          </div>
+
+          <div class="space-y-4">
+            <div class="p-4 rounded-xl bg-slate-50 border-2 border-slate-900">
+              <div class="flex items-center gap-2 font-bold text-lg text-slate-900">
+                <span class="w-7 h-7 rounded-md bg-slate-900 text-white font-mono text-sm flex items-center justify-center">01</span>
+                <span>空間隔離與墊高中控台</span>
+              </div>
+              <p class="text-base font-bold text-slate-700 mt-1.5 leading-relaxed">
+                ESP32 主控板、L298N 驅動器與 OLED 儀表板集中架設於後方墊高的「乾燥中控區」，與前方雙水槽保持實體隔板距離。
+              </p>
+            </div>
+
+            <div class="p-4 rounded-xl bg-slate-50 border-2 border-slate-900">
+              <div class="flex items-center gap-2 font-bold text-lg text-slate-900">
+                <span class="w-7 h-7 rounded-md bg-slate-900 text-white font-mono text-sm flex items-center justify-center">02</span>
+                <span>感測器垂直懸掛定位</span>
+              </div>
+              <p class="text-base font-bold text-slate-700 mt-1.5 leading-relaxed">
+                土壤溼度／水位感測器以專用夾具垂直固定於槽壁，僅讓下方金屬探針接觸水面，上方電路模組與杜邦接頭全程維持乾燥。
+              </p>
+            </div>
+
+            <div class="p-4 rounded-xl bg-slate-50 border-2 border-slate-900">
+              <div class="flex items-center gap-2 font-bold text-lg text-slate-900">
+                <span class="w-7 h-7 rounded-md bg-slate-900 text-white font-mono text-sm flex items-center justify-center">03</span>
+                <span>IP68 沉水馬達與熱縮防水</span>
+              </div>
+              <p class="text-base font-bold text-slate-700 mt-1.5 leading-relaxed">
+                僅讓全封膠 IP68 沉水馬達本體浸入市區滯洪池底部，電源線跨出水槽後才進行端子壓接並鎖入 L298N 驅動模組。
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 04. 硬體配置與 BOM 零件清單牆 (ARDUINO BOM CARDS) -->
+    <section id="bom" class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <span class="font-mono font-bold text-sm uppercase tracking-wider text-arduino-teal">BILL OF MATERIALS // 9 項核心電子模組</span>
+          <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">硬體架構與元件規格清單 (BOM)</h2>
+        </div>
+        <span class="font-mono font-bold text-sm px-3 py-1.5 bg-white border-2 border-slate-900 rounded-lg">TOTAL MODULES: 09 ITEMS</span>
+      </div>
+
+      <!-- 9 項硬體卡片網格 -->
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5">
+        
+        <!-- 1. ESP32-S -->
+        <div class="bg-white border-2 border-slate-900 rounded-xl p-5 shadow-[4px_4px_0px_#0F172A] flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-1 rounded bg-arduino-light text-arduino-dark font-mono font-bold text-xs border border-arduino-teal">控制核心 // MCU</span>
+              <span class="font-mono font-bold text-sm text-slate-500">#01</span>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900">ESP32-S 開發板（含擴充板）</h3>
+            <p class="text-base font-bold text-slate-700 mt-2 leading-relaxed">
+              水利局中央控制大腦。即時讀取各感測器類比與數位訊號，進行水位狀態機運算並精準輸出 PWM 訊號。
+            </p>
+          </div>
+          <div class="mt-4 pt-3 border-t-2 border-slate-100 font-mono font-bold text-xs text-slate-600">
+            SPEC: Dual-Core 240MHz / Wi-Fi &amp; BLE
+          </div>
+        </div>
+
+        <!-- 2. 土壤溼度／水位感測器 -->
+        <div class="bg-white border-2 border-slate-900 rounded-xl p-5 shadow-[4px_4px_0px_#0F172A] flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-1 rounded bg-sky-100 text-sky-900 font-mono font-bold text-xs border border-sky-700">環境感知 // INPUT</span>
+              <span class="font-mono font-bold text-sm text-slate-500">#02</span>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900">土壤溼度／水位感測器</h3>
+            <p class="text-base font-bold text-slate-700 mt-2 leading-relaxed">
+              地下海綿層飽和度與滯洪池水位計。垂直固定於市區滯洪槽內壁，即時量測海綿蓄水層飽和度與積水深度。
+            </p>
+          </div>
+          <div class="mt-4 pt-3 border-t-2 border-slate-100 font-mono font-bold text-xs text-slate-600">
+            INTERFACE: Analog ADC (GPIO 34)
+          </div>
+        </div>
+
+        <!-- 3. 紅外線避障感測器 -->
+        <div class="bg-white border-2 border-slate-900 rounded-xl p-5 shadow-[4px_4px_0px_#0F172A] flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-1 rounded bg-red-100 text-red-900 font-mono font-bold text-xs border border-red-700">外水監測 // INPUT</span>
+              <span class="font-mono font-bold text-sm text-slate-500">#03</span>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900">紅外線避障感測器</h3>
+            <p class="text-base font-bold text-slate-700 mt-2 leading-relaxed">
+              外部河川暴漲預警雷達。設置於堤防外側水門處，偵測外部河水水位是否逼近倒灌警戒線。
+            </p>
+          </div>
+          <div class="mt-4 pt-3 border-t-2 border-slate-100 font-mono font-bold text-xs text-slate-600">
+            INTERFACE: Digital Interrupt (GPIO 27)
+          </div>
+        </div>
+
+        <!-- 4. 可變電阻模組 -->
+        <div class="bg-white border-2 border-slate-900 rounded-xl p-5 shadow-[4px_4px_0px_#0F172A] flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-1 rounded bg-sky-100 text-sky-900 font-mono font-bold text-xs border border-sky-700">變因控制 // INPUT</span>
+              <span class="font-mono font-bold text-sm text-slate-500">#04</span>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900">可變電阻旋轉模組</h3>
+            <p class="text-base font-bold text-slate-700 mt-2 leading-relaxed">
+              人工造雨強度控制台。旋轉旋鈕模擬 0% ~ 100% 不同等級之降雨強度，作為啟動暴雨預排的控制依據。
+            </p>
+          </div>
+          <div class="mt-4 pt-3 border-t-2 border-slate-100 font-mono font-bold text-xs text-slate-600">
+            INTERFACE: 10K Potentiometer (GPIO 35)
+          </div>
+        </div>
+
+        <!-- 5. MG996R 伺服馬達 -->
+        <div class="bg-white border-2 border-slate-900 rounded-xl p-5 shadow-[4px_4px_0px_#0F172A] flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-1 rounded bg-amber-100 text-amber-900 font-mono font-bold text-xs border border-amber-700">防洪執行 // OUTPUT</span>
+              <span class="font-mono font-bold text-sm text-slate-500">#05</span>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900">MG996R 高扭力伺服馬達</h3>
+            <p class="text-base font-bold text-slate-700 mt-2 leading-relaxed">
+              智慧防倒灌水閘門驅動器。帶動防水塑膠閘門於 0.5 秒內完成 0°（緊閉防倒灌）至 90°（全開自排）切換。
+            </p>
+          </div>
+          <div class="mt-4 pt-3 border-t-2 border-slate-100 font-mono font-bold text-xs text-slate-600">
+            TORQUE: 11 kg/cm Metal Gear (GPIO 18)
+          </div>
+        </div>
+
+        <!-- 6. DC 沉水馬達 -->
+        <div class="bg-white border-2 border-slate-900 rounded-xl p-5 shadow-[4px_4px_0px_#0F172A] flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-1 rounded bg-amber-100 text-amber-900 font-mono font-bold text-xs border border-amber-700">排水動力 // OUTPUT</span>
+              <span class="font-mono font-bold text-sm text-slate-500">#06</span>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900">DC 3V~6V 迷你沉水馬達</h3>
+            <p class="text-base font-bold text-slate-700 mt-2 leading-relaxed">
+              越堤加壓抽水站幫浦。具備 IP68 防水等級，沉於市區滯洪池底部，透過透明軟管將真水抽過堤防排入河川。
+            </p>
+          </div>
+          <div class="mt-4 pt-3 border-t-2 border-slate-100 font-mono font-bold text-xs text-slate-600">
+            FLOW RATE: 120 L/H // IP68 Waterproof
+          </div>
+        </div>
+
+        <!-- 7. L298N 馬達驅動模組 -->
+        <div class="bg-white border-2 border-slate-900 rounded-xl p-5 shadow-[4px_4px_0px_#0F172A] flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-1 rounded bg-amber-100 text-amber-900 font-mono font-bold text-xs border border-amber-700">電力驅動 // DRIVER</span>
+              <span class="font-mono font-bold text-sm text-slate-500">#07</span>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900">L298N 雙 H 橋馬達驅動模組</h3>
+            <p class="text-base font-bold text-slate-700 mt-2 leading-relaxed">
+              抽水站變頻調速器。接收 ESP32 PWM 訊號，無段調節沉水馬達之抽水功率（待機、60% 預排、100% 強排）。
+            </p>
+          </div>
+          <div class="mt-4 pt-3 border-t-2 border-slate-100 font-mono font-bold text-xs text-slate-600">
+            CONTROL: PWM Speed Control (GPIO 25/26)
+          </div>
+        </div>
+
+        <!-- 8. OLED 顯示螢幕 -->
+        <div class="bg-white border-2 border-slate-900 rounded-xl p-5 shadow-[4px_4px_0px_#0F172A] flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-1 rounded bg-emerald-100 text-emerald-900 font-mono font-bold text-xs border border-emerald-700">人機介面 // DISPLAY</span>
+              <span class="font-mono font-bold text-sm text-slate-500">#08</span>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900">0.96 吋 OLED 顯示螢幕</h3>
+            <p class="text-base font-bold text-slate-700 mt-2 leading-relaxed">
+              中控室即時數據儀表板。同步顯示目前防洪模式、降雨百分比、閘門角度、水位進度條與累計排水量 (mL)。
+            </p>
+          </div>
+          <div class="mt-4 pt-3 border-t-2 border-slate-100 font-mono font-bold text-xs text-slate-600">
+            INTERFACE: I2C Bus (SDA 21 / SCL 22)
+          </div>
+        </div>
+
+        <!-- 9. RGB LED + 蜂鳴器 -->
+        <div class="bg-white border-2 border-slate-900 rounded-xl p-5 shadow-[4px_4px_0px_#0F172A] flex flex-col justify-between">
+          <div>
+            <div class="flex items-center justify-between mb-3">
+              <span class="px-2.5 py-1 rounded bg-emerald-100 text-emerald-900 font-mono font-bold text-xs border border-emerald-700">狀態警示 // ALARM</span>
+              <span class="font-mono font-bold text-sm text-slate-500">#09</span>
+            </div>
+            <h3 class="text-xl font-bold text-slate-900">RGB 全彩 LED ＋ 有源蜂鳴器</h3>
+            <p class="text-base font-bold text-slate-700 mt-2 leading-relaxed">
+              都市防洪聲光警報系統。以綠、藍、紅三色燈號與高頻警報音直覺呈現安全、預排與倒灌／淹水危機狀態。
+            </p>
+          </div>
+          <div class="mt-4 pt-3 border-t-2 border-slate-100 font-mono font-bold text-xs text-slate-600">
+            OUTPUT: Digital / PWM (GPIO 12, 13, 14, 15)
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+    <!-- 05. ESP32 核心控制邏輯程式碼 (ARDUINO CODE BLOCK) -->
+    <section id="firmware" class="space-y-6">
+      <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
+        <div>
+          <span class="font-mono font-bold text-sm uppercase tracking-wider text-arduino-teal">FIRMWARE SOURCE // 核心狀態機邏輯</span>
+          <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">ESP32 防倒灌最高優先級控制程式碼</h2>
+        </div>
+        <button onclick="copyFirmwareCode()" id="btn-copy-code" class="px-4 py-2.5 rounded-lg bg-white hover:bg-arduino-light border-2 border-slate-900 font-mono font-bold text-sm flex items-center gap-2 transition-colors">
+          <i class="ph-bold ph-copy text-lg"></i>
+          <span>複製 Arduino C++ 程式碼</span>
+        </button>
+      </div>
+
+      <div class="bg-slate-950 border-2 border-slate-900 rounded-2xl overflow-hidden shadow-[6px_6px_0px_#0F172A]">
+        <div class="bg-slate-900 px-5 py-3 border-b border-slate-800 flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="w-3 h-3 rounded-full bg-red-500"></span>
+            <span class="w-3 h-3 rounded-full bg-amber-500"></span>
+            <span class="w-3 h-3 rounded-full bg-emerald-500"></span>
+            <span class="ml-2 font-mono font-bold text-sm text-slate-300">sponge_city_flood_brain.ino</span>
+          </div>
+          <span class="font-mono font-bold text-xs text-arduino-teal">C++ / ARDUINO FRAMEWORK</span>
+        </div>
+        <pre id="firmware-code" class="p-5 sm:p-6 overflow-x-auto font-mono font-bold text-sm sm:text-base leading-relaxed text-slate-100"><code><span class="text-slate-400">// 海綿城市「智慧防倒灌與滯洪排澇」核心狀態機決策邏輯</span>
+<span class="text-cyan-400">void</span> <span class="text-amber-300">updateFloodControlSystem</span>() {
+  <span class="text-cyan-400">int</span> rainIntensity = map(analogRead(PIN_RAIN_POT), 0, 4095, 0, 100);   <span class="text-slate-400">// 降雨強度 (%)</span>
+  <span class="text-cyan-400">int</span> spongeLevel   = map(analogRead(PIN_WATER_LVL), 0, 4095, 0, 100);  <span class="text-slate-400">// 海綿滯洪池水位 (%)</span>
+  <span class="text-cyan-400">bool</span> riverSurge   = (digitalRead(PIN_IR_OUTER) == LOW);               <span class="text-slate-400">// 外部河川暴漲偵測</span>
+
+  <span class="text-slate-400">// 【優先級 1】外水暴漲防倒灌互鎖 (0.5 秒內強制閉閘 + 越堤抽排)</span>
+  <span class="text-pink-400">if</span> (riverSurge) {
+    currentMode = <span class="text-emerald-300">"BACKFLOW!"</span>;
+    gateServo.write(0);               <span class="text-slate-400">// 閘門 0° 緊閉，徹底阻斷外水倒灌</span>
+    setPumpPWM(255);                  <span class="text-slate-400">// 沉水馬達 100% 全速越堤抽水</span>
+    setAlertLED(255, 0, 0, <span class="text-cyan-400">true</span>);     <span class="text-slate-400">// 紅燈閃爍 ＋ 蜂鳴器警報</span>
+  }
+  <span class="text-slate-400">// 【優先級 2】市區海綿層飽和與高水位強排 (內水位 >= 75%)</span>
+  <span class="text-pink-400">else if</span> (spongeLevel &gt;= 75) {
+    currentMode = <span class="text-emerald-300">"HIGH ALERT"</span>;
+    gateServo.write(90);              <span class="text-slate-400">// 外水低，開啟閘門輔助排水</span>
+    setPumpPWM(255);                  <span class="text-slate-400">// 沉水馬達 100% 全速排澇</span>
+    setAlertLED(255, 0, 0, <span class="text-cyan-400">true</span>);     <span class="text-slate-400">// 紅燈高水位警報</span>
+  }
+  <span class="text-slate-400">// 【優先級 3】暴雨前夕智慧預排 (降雨強度 >= 60%，提前騰出庫容)</span>
+  <span class="text-pink-400">else if</span> (rainIntensity &gt;= 60) {
+    currentMode = <span class="text-emerald-300">"PRE-DRAIN"</span>;
+    gateServo.write(90);              <span class="text-slate-400">// 維持重力自排通道暢通</span>
+    setPumpPWM(165);                  <span class="text-slate-400">// 沉水馬達 65% 中速預排</span>
+    setAlertLED(0, 120, 255, <span class="text-cyan-400">false</span>);  <span class="text-slate-400">// 藍燈預排提示</span>
+  }
+  <span class="text-slate-400">// 【優先級 4】平時保水與重力自排待機模式</span>
+  <span class="text-pink-400">else</span> {
+    currentMode = <span class="text-emerald-300">"NORMAL"</span>;
+    gateServo.write(90);              <span class="text-slate-400">// 閘門全開，順應重力自然排放</span>
+    setPumpPWM(0);                    <span class="text-slate-400">// 抽水馬達停止運轉，節省能源</span>
+    setAlertLED(0, 220, 80, <span class="text-cyan-400">false</span>);   <span class="text-slate-400">// 綠燈安全待機</span>
+  }
+}</code></pre>
+      </div>
+    </section>
+
+    <!-- 06. 專案開發時程規劃 (ROADMAP TIMELINE) -->
+    <section id="roadmap" class="space-y-6 pb-8">
+      <div>
+        <span class="font-mono font-bold text-sm uppercase tracking-wider text-arduino-teal">PROJECT ROADMAP // 四階段執行里程碑</span>
+        <h2 class="text-2xl sm:text-3xl font-bold text-slate-900 mt-1">專題研發與實作時程規劃</h2>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
+        <div class="bg-white border-2 border-slate-900 rounded-xl p-5 shadow-[4px_4px_0px_#0F172A]">
+          <span class="inline-block px-3 py-1 rounded bg-slate-900 text-white font-mono font-bold text-xs mb-3">PHASE 01</span>
+          <h3 class="text-xl font-bold text-slate-900">需求分析與硬體備料</h3>
+          <p class="text-base font-bold text-slate-700 mt-2 leading-relaxed">
+            確認海綿城市防洪邏輯，備齊 ESP32 控制組、感測器、IP68 沉水馬達、透明水槽與跨堤軟管。
+          </p>
+          <div class="mt-4 pt-3 border-t-2 border-slate-100 font-bold text-sm text-arduino-teal">
+            產出：完整硬體 BOM 與系統架構圖
+          </div>
+        </div>
+
+        <div class="bg-white border-2 border-slate-900 rounded-xl p-5 shadow-[4px_4px_0px_#0F172A]">
+          <span class="inline-block px-3 py-1 rounded bg-slate-900 text-white font-mono font-bold text-xs mb-3">PHASE 02</span>
+          <h3 class="text-xl font-bold text-slate-900">電路接線與韌體開發</h3>
+          <p class="text-base font-bold text-slate-700 mt-2 leading-relaxed">
+            完成各模組腳位連接、伺服馬達與 L298N PWM 控制程式撰寫，並校準感測器乾濕基準值。
+          </p>
+          <div class="mt-4 pt-3 border-t-2 border-slate-100 font-bold text-sm text-arduino-teal">
+            產出：可穩定運作之 ESP32 控制韌體
+          </div>
+        </div>
+
+        <div class="bg-white border-2 border-slate-900 rounded-xl p-5 shadow-[4px_4px_0px_#0F172A]">
+          <span class="inline-block px-3 py-1 rounded bg-slate-900 text-white font-mono font-bold text-xs mb-3">PHASE 03</span>
+          <h3 class="text-xl font-bold text-slate-900">雙槽水文組裝與測試</h3>
+          <p class="text-base font-bold text-slate-700 mt-2 leading-relaxed">
+            架設堤防閘門、固定水位感測器與跨堤軟管，進行乾濕分離防護檢查與真水抽排壓力測試。
+          </p>
+          <div class="mt-4 pt-3 border-t-2 border-slate-100 font-bold text-sm text-arduino-teal">
+            產出：海綿城市真水防洪實體模型
+          </div>
+        </div>
+
+        <div class="bg-white border-2 border-slate-900 rounded-xl p-5 shadow-[4px_4px_0px_#0F172A]">
+          <span class="inline-block px-3 py-1 rounded bg-slate-900 text-white font-mono font-bold text-xs mb-3">PHASE 04</span>
+          <h3 class="text-xl font-bold text-slate-900">專題報告與展示演練</h3>
+          <p class="text-base font-bold text-slate-700 mt-2 leading-relaxed">
+            彙整系統設計原理、製作過程與展示操作流程，完成專題書面報告、展示網頁與現場操作演練。
+          </p>
+          <div class="mt-4 pt-3 border-t-2 border-slate-100 font-bold text-sm text-arduino-teal">
+            產出：完整專題報告書與展示簡報
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- 頁尾版權與工程資訊 -->
+  <footer class="bg-white border-t-2 border-slate-900 py-8">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-center justify-between gap-4">
+      <div class="font-bold text-base text-slate-900">
+        會呼吸的防洪大腦 —— 海綿城市「智慧防倒灌與滯洪排澇」微縮系統
+      </div>
+      <div class="font-mono font-bold text-sm text-slate-600">
+        BUILT FOR HARDWARE DOCUMENTATION &amp; LIVE DEMO
+      </div>
+    </div>
+  </footer>
+
+  <!-- 互動模擬器與程式碼複製腳本 -->
+  <script>
+    // 系統狀態變數
+    let state = {
+      rain: 20,          // 造雨強度 0~100%
+      level: 30,         // 市區滯洪池水位 10~100%
+      riverSurge: false, // 外部河川暴漲開關
+      drainedVol: 0      // 累計越堤排水量 (mL)
+    };
+
+    // DOM 元素快取
+    const sliderRain = document.getElementById('slider-rain');
+    const sliderLevel = document.getElementById('slider-level');
+    const labelRain = document.getElementById('label-rain');
+    const labelLevel = document.getElementById('label-level');
+    const toggleSurgeBtn = document.getElementById('toggle-surge');
+
+    // SVG 視覺元素
+    const innerWaterRect = document.getElementById('inner-water-rect');
+    const outerWaterRect = document.getElementById('outer-water-rect');
+    const servoGate = document.getElementById('servo-gate');
+    const rainDrops = document.getElementById('rain-drops');
+    const pumpWaterStream = document.getElementById('pump-water-stream');
+    const gravityFlowArrows = document.getElementById('gravity-flow-arrows');
+    const backflowBlockBadge = document.getElementById('backflow-block-badge');
+    const simRgbLed = document.getElementById('sim-rgb-led');
+
+    // OLED 螢幕元素
+    const oledMode = document.getElementById('oled-mode');
+    const oledBuzzer = document.getElementById('oled-buzzer');
+    const oledRain = document.getElementById('oled-rain');
+    const oledGate = document.getElementById('oled-gate');
+    const oledPump = document.getElementById('oled-pump');
+    const oledVol = document.getElementById('oled-vol');
+    const oledLevelText = document.getElementById('oled-level-text');
+    const oledLevelBar = document.getElementById('oled-level-bar');
+
+    // 核心狀態機與畫面更新函式
+    function updateSimulation() {
+      // 同步數值標籤
+      labelRain.textContent = `${state.rain}%`;
+      labelLevel.textContent = `${Math.round(state.level)}%`;
+      sliderRain.value = state.rain;
+      sliderLevel.value = state.level;
+
+      // 決定四大運作模式 (嚴格遵循優先級邏輯)
+      let mode = 'NORMAL';
+      let gateAngle = 90; // 90度 = 水平開啟, 0度 = 垂直緊閉
+      let pumpPower = 0;  // 0%, 65%, 100%
+
+      if (state.riverSurge) {
+        mode = 'BACKFLOW!';
+        gateAngle = 0;
+        pumpPower = 100;
+      } else if (state.level >= 75) {
+        mode = 'HIGH ALERT';
+        gateAngle = 90;
+        pumpPower = 100;
+      } else if (state.rain >= 60) {
+        mode = 'PRE-DRAIN';
+        gateAngle = 90;
+        pumpPower = 65;
+      } else {
+        mode = 'NORMAL';
+        gateAngle = 90;
+        pumpPower = 0;
+      }
+
+      // 1. 更新 SVG 降雨透明程度
+      rainDrops.setAttribute('opacity', (state.rain / 100) * 0.95);
+
+      // 2. 更新 SVG 左側市區滯洪池水位高度 (y 軸範圍：底部 330，最高水面 110，總高 220)
+      const innerHeight = Math.max(20, (state.level / 100) * 220);
+      const innerY = 330 - innerHeight;
+      innerWaterRect.setAttribute('y', innerY);
+      innerWaterRect.setAttribute('height', innerHeight);
+
+      // 3. 更新 SVG 右側外部河川水位高度
+      if (state.riverSurge) {
+        outerWaterRect.setAttribute('y', 135);
+        outerWaterRect.setAttribute('height', 195);
+        outerWaterRect.setAttribute('fill', '#1D4ED8');
+      } else {
+        outerWaterRect.setAttribute('y', 260);
+        outerWaterRect.setAttribute('height', 70);
+        outerWaterRect.setAttribute('fill', '#0284C7');
+      }
+
+      // 4. 更新伺服水閘門旋轉角度 (90度為水平開啟，0度為垂直緊閉)
+      servoGate.style.transform = `rotate(${-gateAngle}deg)`;
+
+      // 5. 更新跨堤抽水管水流與重力自排箭頭
+      if (pumpPower > 0) {
+        pumpWaterStream.setAttribute('opacity', '1');
+        pumpWaterStream.setAttribute('class', pumpPower === 100 ? 'animate-pipe-flow-fast' : 'animate-pipe-flow');
+      } else {
+        pumpWaterStream.setAttribute('opacity', '0');
+      }
+
+      if (!state.riverSurge && state.level > 25) {
+        gravityFlowArrows.setAttribute('opacity', '1');
+      } else {
+        gravityFlowArrows.setAttribute('opacity', '0');
+      }
+
+      backflowBlockBadge.setAttribute('opacity', state.riverSurge ? '1' : '0');
+
+      // 6. 更新 OLED 螢幕與 RGB LED 狀態
+      oledMode.textContent = mode;
+      oledRain.textContent = `${state.rain} %`;
+      oledGate.textContent = gateAngle === 0 ? '0° (CLOSED)' : '90° (OPEN)';
+      oledPump.textContent = pumpPower === 0 ? '0 % (IDLE)' : `${pumpPower} % (RUN)`;
+      oledLevelText.textContent = `${Math.round(state.level)} %`;
+      oledLevelBar.style.width = `${state.level}%`;
+
+      // 依據模式切換色彩風格
+      oledMode.className = 'text-lg sm:text-xl font-bold tracking-wide';
+      oledLevelBar.className = 'h-full transition-all duration-200';
+      simRgbLed.className = 'px-3 py-0.5 rounded-full font-mono font-bold text-xs text-white border border-slate-900';
+
+      if (mode === 'BACKFLOW!') {
+        oledMode.classList.add('text-red-500');
+        oledLevelBar.classList.add('bg-red-500');
+        oledBuzzer.textContent = 'BUZZER: ALARM!!';
+        oledBuzzer.className = 'text-red-500 animate-pulse';
+        simRgbLed.textContent = 'RED (BACKFLOW LOCK)';
+        simRgbLed.classList.add('bg-red-600');
+      } else if (mode === 'HIGH ALERT') {
+        oledMode.classList.add('text-amber-400');
+        oledLevelBar.classList.add('bg-amber-400');
+        oledBuzzer.textContent = 'BUZZER: HIGH WATER';
+        oledBuzzer.className = 'text-amber-400';
+        simRgbLed.textContent = 'RED (HIGH ALERT)';
+        simRgbLed.classList.add('bg-red-600');
+      } else if (mode === 'PRE-DRAIN') {
+        oledMode.classList.add('text-sky-400');
+        oledLevelBar.classList.add('bg-sky-400');
+        oledBuzzer.textContent = 'BUZZER: OFF';
+        oledBuzzer.className = 'text-sky-400';
+        simRgbLed.textContent = 'BLUE (PRE-DRAIN)';
+        simRgbLed.classList.add('bg-sky-600');
+      } else {
+        oledMode.classList.add('text-emerald-400');
+        oledLevelBar.classList.add('bg-emerald-400');
+        oledBuzzer.textContent = 'BUZZER: OFF';
+        oledBuzzer.className = 'text-emerald-400';
+        simRgbLed.textContent = 'GREEN (NORMAL)';
+        simRgbLed.classList.add('bg-emerald-600');
+      }
+
+      // 更新外水暴漲按鈕外觀
+      if (state.riverSurge) {
+        toggleSurgeBtn.textContent = 'SURGE ACTIVE (ON)';
+        toggleSurgeBtn.className = 'px-4 py-2.5 rounded-lg font-mono font-bold text-sm border-2 border-slate-900 bg-red-600 text-white transition-colors shrink-0';
+      } else {
+        toggleSurgeBtn.textContent = 'NORMAL (OFF)';
+        toggleSurgeBtn.className = 'px-4 py-2.5 rounded-lg font-mono font-bold text-sm border-2 border-slate-900 bg-slate-200 text-slate-900 hover:bg-red-600 hover:text-white transition-colors shrink-0';
+      }
+
+      // 高亮目前對應的快速情境卡片
+      document.querySelectorAll('.preset-btn').forEach(btn => {
+        btn.classList.remove('ring-4', 'ring-slate-900');
+      });
+      const activeBtn = document.getElementById(`btn-preset-${mode}`);
+      if (activeBtn) {
+        activeBtn.classList.add('ring-4', 'ring-slate-900');
+      }
+    }
+
+    // 快速情境切換按鈕處理
+    function applyPreset(presetName) {
+      if (presetName === 'NORMAL') {
+        state.rain = 20;
+        state.level = 30;
+        state.riverSurge = false;
+      } else if (presetName === 'PRE-DRAIN') {
+        state.rain = 75;
+        state.level = 45;
+        state.riverSurge = false;
+      } else if (presetName === 'HIGH ALERT') {
+        state.rain = 85;
+        state.level = 82;
+        state.riverSurge = false;
+      } else if (presetName === 'BACKFLOW!') {
+        state.rain = 80;
+        state.level = 65;
+        state.riverSurge = true;
+      }
+      updateSimulation();
+    }
+
+    // 切換外水暴漲開關
+    function toggleRiverSurge() {
+      state.riverSurge = !state.riverSurge;
+      updateSimulation();
+    }
+
+    // 監聽滑桿事件
+    sliderRain.addEventListener('input', (e) => {
+      state.rain = parseInt(e.target.value, 10);
+      updateSimulation();
+    });
+
+    sliderLevel.addEventListener('input', (e) => {
+      state.level = parseInt(e.target.value, 10);
+      updateSimulation();
+    });
+
+    // 物理水文連續動態演算迴圈 (每 400ms 更新累計排水量與水位微幅變化)
+    setInterval(() => {
+      let isPumping = state.riverSurge || state.level >= 75 || state.rain >= 60;
+      if (isPumping) {
+        const flowRate = (state.riverSurge || state.level >= 75) ? 18 : 10;
+        state.drainedVol += flowRate;
+        oledVol.textContent = `${state.drainedVol} mL`;
+      }
+    }, 400);
+
+    // 複製程式碼功能 (使用 execCommand 確保 iFrame 相容性)
+    function copyFirmwareCode() {
+      const codeText = document.getElementById('firmware-code').innerText;
+      const textArea = document.createElement('textarea');
+      textArea.value = codeText;
+      document.body.appendChild(textArea);
+      textArea.select();
+      document.execCommand('copy');
+      document.body.removeChild(textArea);
+
+      const btn = document.getElementById('btn-copy-code');
+      const originalHTML = btn.innerHTML;
+      btn.innerHTML = '<i class="ph-bold ph-check text-emerald-600 text-lg"></i><span>已複製到剪貼簿！</span>';
+      setTimeout(() => {
+        btn.innerHTML = originalHTML;
+      }, 2000);
+    }
+
+    // 初始化畫面
+    window.addEventListener('DOMContentLoaded', () => {
+      updateSimulation();
+    });
+  </script>
+</body>
+</html>
